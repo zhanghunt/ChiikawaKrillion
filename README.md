@@ -55,4 +55,6 @@ npm test
 
 The tests check the question set (counts, one golden root each, no clashing aliases), answer matching (did-you-mean corrections, junk rejection), root depth by tier, effect strength by tier, the daily rotation and the share text. `tests/fan-guesses.json` holds about 3,800 answers fans would type; every one must keep being accepted.
 
+`tests/art.test.js` draws every sprite and every scene piece into a pixel grid over 40 animation frames. Each piece has to be one connected shape that stands on the ground (or hangs from something that does), water has to sit in the ground, nothing may poke into the soil, and no two things may stand in the same spot. Any new sprite fails the test until it passes these checks; the few allowed loose bits, such as the golden root's sparkles, are listed in the test with a reason.
+
 Fan-made. Not affiliated with Chiikawa, Nagano or Krillion. Purin and all art are original.

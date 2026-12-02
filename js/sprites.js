@@ -51,10 +51,10 @@
   const PROPS = {
     mailbox: ['.rrrr.', 'rrrrrr', 'rrnrrr', 'rrrrrr', '..B...', '..B...', '..B...'],
     scarecrow: ['...yy...', '..yYYy..', '..ykky..', 'BBBbbBBB', '...bb...', '...pp...', '...B....', '...B....', '..B.B...'],
-    wheelbarrow: ['.........B', 'bbbbbbbB..', 'bBbbbbbB..', '.bbbbbb...', '..kk......', '.k..k.....'],
+    wheelbarrow: ['.........B', 'bbbbbbbbB.', 'bBbbbbbB..', '.bbbbbb...', '..kk......', '.k..k.....'],
     blanket: ['..b.b.....', '.bBbB.....', 'rnrnrnrnrn', 'nrnrnrnrnr'],
     lantern: ['..QQ..', '.QQQQ.', 'QQQQQQ', '.QyyQ.', '.QQQQ.', '..QQ..', '.QQQQ.'],
-    chimes: ['BBBBBBB', 'B......', 'B.k.k.k', 'B.s.s.s', 'B.s.s.s', 'B...s..', 'B......', 'B......'],
+    chimes: ['BBBBBBB', 'B.k.k.k', 'B.k.k.k', 'B.s.s.s', 'B.s.s.s', 'B...s..', 'B......', 'B......'],
   };
   const MOON = ['..yyy...', '.yYYyy..', 'yYYYy...', 'yYYy....', 'yYYy....', 'yYYYy...', '.yYYyy..', '..yyy...'];
   const TREE = ['....GGGGGG....', '..GGggggggGG..', '.GggggGggggggG', 'GggGgggggggGgG', 'GgggggggGggggG', 'GggggGgggggggG', '.GgggggggggGG.', '..GGggggGGG...', '....GGBBGG....', '......BB......', '......BB......', '......BB......', '.....BBBB.....'];
@@ -92,24 +92,24 @@
   const GY = 50;
   const tuft = (x, h) => R(x, GY - h, 2, h, 'g') + R(x - 2, GY - h + 3, 2, h - 3, 'G') + R(x + 2, GY - h + 2, 2, h - 2, 'G');
   const PLACES = [
-    { w: 60, draw: () => R(14, 30, 32, 20, 'n') + R(12, 28, 36, 3, 'r') + R(16, 24, 28, 4, 'r') + R(20, 20, 20, 4, 'r') + R(26, 16, 8, 4, 'r') + R(18, 31, 24, 1, 'q')
+    { id: 'house', w: 60, draw: () => R(14, 30, 32, 20, 'n') + R(12, 28, 36, 3, 'r') + R(16, 24, 28, 4, 'r') + R(20, 20, 20, 4, 'r') + R(26, 16, 8, 4, 'r') + R(18, 31, 24, 1, 'q')
       + R(26, 38, 8, 12, 'B') + R(32, 44, 1, 1, 'y') + R(17, 35, 6, 6, 's') + R(19, 35, 1, 6, 'n') + R(17, 37, 6, 1, 'n') + R(38, 35, 6, 6, 's') + R(40, 35, 1, 6, 'n') + R(38, 37, 6, 1, 'n')
       + R(4, 44, 5, 6, 'G') + R(3, 46, 7, 3, 'g') + R(50, 43, 6, 7, 'G') + R(49, 45, 8, 3, 'g') },
-    { w: 76, draw: () => [6, 14, 22, 34, 44, 52, 62, 70].map((x, i) => tuft(x, 8 + (i * 5) % 9)).join('')
+    { id: 'garden', w: 76, draw: () => [6, 14, 22, 34, 44, 52, 62, 70].map((x, i) => tuft(x, 8 + (i * 5) % 9)).join('')
       + [[27, 40, 'p'], [38, 42, 'y'], [58, 41, 'n'], [18, 43, 'l']].map(([x, y, f]) => R(x + 1, y + 2, 1, GY - y - 2, 'g') + R(x, y, 3, 2, f) + R(x + 1, y, 1, 1, f === 'y' ? 'r' : 'y')).join('')
       + R(48, 44, 10, 6, 'b') + R(49, 42, 8, 2, 'B') + R(50, 40, 2, 2, 'g') + R(54, 39, 2, 3, 'g') },
-    { w: 70, draw: () => R(8, 22, 54, 4, 'R') + R(10, 18, 50, 4, 'R') + R(12, 26, 46, 24, 'b') + R(12, 26, 46, 2, 'B')
+    { id: 'ramen', w: 70, draw: () => R(8, 22, 54, 4, 'R') + R(10, 18, 50, 4, 'R') + R(12, 26, 46, 24, 'b') + R(12, 26, 46, 2, 'B')
       + [0, 1, 2, 3, 4].map((i) => R(14 + i * 9, 28, 8, 12, i % 2 ? 'R' : 'n')).join('') + R(14, 28, 45, 1, 'k')
       + R(12, 42, 46, 3, 'B') + R(26, 38, 8, 4, 'n') + R(27, 37, 6, 1, 'q') + R(28, 33, 1, 3, 'n') + R(30, 31, 1, 4, 'n') + R(32, 33, 1, 3, 'n')
-      + R(62, 28, 5, 7, 'R') + R(63, 27, 3, 1, 'k') + R(63, 35, 3, 1, 'k') + R(64, 29, 1, 5, 'y') + R(64, 24, 1, 4, 'k') },
-    { w: 72, draw: () => R(12, 36, 4, 14, 'B') + R(4, 22, 20, 14, 'g') + R(6, 18, 16, 4, 'g') + R(8, 16, 12, 2, 'G') + R(6, 24, 4, 3, 'G')
+      + R(62, 28, 5, 7, 'R') + R(63, 27, 3, 1, 'k') + R(63, 35, 3, 1, 'k') + R(64, 29, 1, 5, 'y') + R(64, 24, 1, 3, 'k') + R(62, 24, 2, 1, 'k') },
+    { id: 'grove', w: 72, draw: () => R(12, 36, 4, 14, 'B') + R(4, 22, 20, 14, 'g') + R(6, 18, 16, 4, 'g') + R(8, 16, 12, 2, 'G') + R(6, 24, 4, 3, 'G')
       + R(48, 32, 4, 18, 'B') + R(40, 16, 20, 16, 'G') + R(42, 12, 16, 4, 'G') + R(44, 10, 12, 2, 'g') + R(52, 20, 4, 3, 'g')
       + R(28, 44, 2, 6, 'n') + R(25, 40, 8, 4, 'R') + R(26, 41, 2, 1, 'n') + R(31, 42, 1, 1, 'n') + R(34, 46, 2, 4, 'n') + R(32, 43, 6, 3, 'R') + R(34, 44, 1, 1, 'n')
       + R(62, 46, 2, 4, 'n') + R(60, 43, 6, 3, 'y') },
-    { w: 64, draw: () => R(8, 47, 48, 3, 's') + R(12, 45, 40, 2, 's') + R(16, 44, 32, 1, 's') + R(18, 46, 10, 1, 'n') + R(36, 48, 8, 1, 'n')
-      + R(20, 44, 6, 2, 'g') + R(40, 46, 6, 2, 'g') + R(22, 43, 2, 1, 'p') + R(30, 41, 4, 3, 'G') + R(30, 40, 1, 1, 'k') + R(33, 40, 1, 1, 'k')
+    { id: 'pond', water: C.s, w: 64, draw: () => R(8, GY, 48, 3, 's') + R(12, GY + 3, 40, 2, 's') + R(18, GY + 1, 8, 1, 'n') + R(36, GY + 2, 6, 1, 'n')
+      + R(27, GY, 9, 1, 'g') + R(14, GY, 5, 1, 'g') + R(15, GY - 1, 2, 1, 'p') + R(42, GY, 6, 1, 'g') + R(29, GY - 3, 5, 3, 'G') + R(29, GY - 4, 1, 1, 'k') + R(33, GY - 4, 1, 1, 'k')
       + R(4, 36, 1, 14, 'B') + R(6, 38, 1, 12, 'g') + R(3, 34, 3, 3, 'B') + R(58, 38, 1, 12, 'g') + R(60, 36, 1, 14, 'B') + R(59, 34, 3, 3, 'B') },
-    { w: 62, draw: () => R(10, 26, 3, 24, 'B') + R(49, 26, 3, 24, 'B') + [0, 1, 2, 3, 4, 5].map((i) => R(8 + i * 8, 20, 8, 6, i % 2 ? 'n' : 'p')).join('') + R(8, 26, 48, 2, 'r')
+    { id: 'shop', w: 62, draw: () => R(10, 26, 3, 24, 'B') + R(49, 26, 3, 24, 'B') + [0, 1, 2, 3, 4, 5].map((i) => R(8 + i * 8, 20, 8, 6, i % 2 ? 'n' : 'p')).join('') + R(8, 26, 48, 2, 'r')
       + R(12, 40, 40, 10, 'b') + R(12, 40, 40, 2, 'B') + R(16, 34, 7, 6, 'p') + R(17, 33, 5, 1, 'r') + R(26, 35, 6, 5, 'y') + R(35, 34, 7, 6, 's') + R(36, 33, 5, 1, 'c') + R(45, 36, 4, 4, 'm') },
   ];
 
@@ -118,7 +118,7 @@
     const parts = PLACES.map((p) => { const g = `<g transform="translate(${off} 0)">${p.draw()}</g>`; off += p.w; return g; }).join('');
     const W = off, H = 60;
     const ground = R(0, GY, W, 10, 'g') + R(0, GY, W, 2, 'G') + Array.from({ length: Math.floor(W / 7) }, (_, i) => R(i * 7 + 3, GY + 4 + (i % 3) * 2, 2, 1, 'B')).join('');
-    const strip = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMax meet" shape-rendering="crispEdges">${parts}${ground}</svg>`;
+    const strip = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMax meet" shape-rendering="crispEdges">${ground}${parts}</svg>`;
     return strip + strip;
   }
 
@@ -131,5 +131,5 @@
     return Array.from({ length: 20 }, (_, i) => `<i class="spark${i % 3 ? '' : ' s'}" style="left:${(i * 37) % 100}%;animation-duration:${14 + (i * 7) % 12}s;animation-delay:${-(i * 3.1) % 26}s"></i>`).join('');
   }
 
-  root.KD = Object.assign(root.KD || {}, { SPR: { C, PURIN, PURIN_BLINK, PURIN_HAPPY, ICON, ITEMS, PROPS, MOON, TREE, BUSH, drawRowsK, TUFT, svg, rects, drawRows, panorama, clouds, sparks } });
+  root.KD = Object.assign(root.KD || {}, { SPR: { C, PURIN, PURIN_BLINK, PURIN_HAPPY, ICON, ITEMS, PROPS, MOON, TREE, BUSH, drawRowsK, TUFT, svg, rects, drawRows, panorama, clouds, sparks, PLACES, GY, CLOUD } });
 })(globalThis);

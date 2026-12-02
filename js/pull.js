@@ -25,11 +25,12 @@
     ['#d6a06a', '#a3714a', '#f0c793'], ['#fff6f9', '#b89aa8', '#d8c4cc'], ['#f2b632', '#c98a12', '#fff3b0'],
   ];
   const SLOTS = {
-    sickle: 26, mushrooms: 46, ramen: 70, house: 100, can: 140, books: 168, camera: 194, sword: 220, tent: 240, cave: 276,
-    basket: -50, guitar: -66, bento: -94, lemons: -122, board: -160, wand: -176, line: -236, campfire: -270,
+    sickle: 24, mushrooms: 42, ramen: 62, house: 116, can: 152, books: 236, camera: 258, sword: 304, tent: 318, cave: 348,
+    basket: -42, guitar: -58, board: -90, lemons: -138, bento: -162, wand: -178, line: -290, campfire: -336,
   };
+  const SPOTS = { props: [-424, -314, -114, 88, 280, 392], piece: { '-1': -210, 1: 204 }, trees: [-265, -140, 150, 260], kite: 112, poles: [-166, 173], island: -390 };
   const ANIM = {
-    basket: 'bob', lemons: 'hop', wand: 'bob', line: 'sway', guitar: 'notes', ramen: 'steam', bento: 'steam', house: 'smoke', campfire: 'flame',
+    basket: 'sparkle', wand: 'sparkle', line: 'sway', guitar: 'notes', ramen: 'steam', bento: 'steam', house: 'smoke', campfire: 'flame',
     camera: 'flash', sickle: 'glint', sword: 'glint', can: 'drip', books: 'sparkle', mushrooms: 'sparkle', cave: 'glow', board: 'flutter', tent: 'glow',
   };
   const K = 2;
@@ -47,6 +48,13 @@
   const BALLOON = ['...BBBBBB...', '.BBBBBBBBBB.', 'BBBBBBBBBBBB', 'YYYYYYYYYYYY', 'YYkYYYYYYkYY', 'YYYYpkkpYYYY', 'YYYYYYYYYYYY', '.YYYYYYYYYY.', '..YYYYYYYY..', '...k....k...', '...k....k...', '...bbbbbb...', '...bbbbbb...'];
   const WEATHER = ['sun', 'fluff', 'rain', 'petals', 'snow', 'fluff', 'petals'];
   const POP = ['#ff8fb8', '#ffe08a', '#9be3c9', '#c9b6ff', '#fff6f9'];
+
+  function line(g, pts, sy) {
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.max(1, Math.abs(bx - ax), Math.abs(by - ay));
+      for (let k = 0; k <= n; k++) g.fillRect(Math.round(ax + ((bx - ax) * k) / n), sy(Math.round(ay + ((by - ay) * k) / n)), 1, 1);
+    }
+  }
 
   class Scene {
     constructor(canvas, hooks) {
@@ -91,7 +99,7 @@
       const r = KD.rng(11);
       this.flowers = Array.from({ length: Math.round(this.W / 6) }, () => ({ x: Math.floor(r() * this.W), h: 2 + Math.floor(r() * 4), c: POP[Math.floor(r() * 4)], ph: r() * 6 }));
       this.bushes = Array.from({ length: Math.round(this.W / 60) }, () => Math.floor(r() * this.W));
-      this.trees = [-205, -140, 150, 205].map((o) => this.AX + o);
+      this.trees = SPOTS.trees.map((o) => this.AX + o);
       if (this.mode === 'idle' || !this.mode) this.camY = this.CAM0;
       if (!this.camFx) this.camFx = this.AX;
     }
@@ -285,7 +293,7 @@
       if (ITEMS[id] && SLOTS[id] != null) { const rows = ITEMS[id]; return { x: this.AX + SLOTS[id], y: -rows.length * K, w: rows[0].length * K, h: rows.length * K }; }
       if (id === 'kite') return { x: this.AX + 120 + Math.round(Math.sin(now / 1300) * 8), y: -Math.round(this.VH * 0.42), w: 18, h: 18 };
       if (id === 'balloon') return { x: this.AX - 150, y: -Math.round(this.VH * 0.5), w: 24, h: 26 };
-      if (id === 'island') return { x: this.AX + 170, y: -34, w: 40, h: 20 };
+      if (id === 'island') return { x: this.AX + SPOTS.island - 10, y: -20, w: 60, h: 24 };
       return null;
     }
 
@@ -305,7 +313,7 @@
 
     propSpots() {
       if (!this.daily) return [];
-      const offs = [-300, -205, -112, 128, 205, 316];
+      const offs = SPOTS.props;
       return this.daily.props.map((id, i) => {
         if (id === 'chimes') return { id, x: this.AX + offs[i], y: -16, w: 14, h: 16 };
         const rows = PROPS[id];
@@ -317,12 +325,12 @@
       const sc = this.daily;
       if (!sc) return;
       if (sc.rainbow) {
-        const cx = this.AX - 40, cy = -6, cols = ['#ff8fb8', '#ffd34d', '#9be3c9', '#a9d8ff', '#c9b6ff'];
+        const cx = this.AX - 40, cy = 0, cols = ['#ff8fb8', '#ffd34d', '#9be3c9', '#a9d8ff', '#c9b6ff'];
         g.globalAlpha = 0.5;
         for (let b = 0; b < cols.length; b++) {
           const r = 120 - b * 4;
           g.fillStyle = cols[b];
-          for (let a = 0; a <= 120; a++) { const th = Math.PI + (a / 120) * Math.PI; g.fillRect(Math.round(cx + Math.cos(th) * r), sy(cy + Math.sin(th) * r * 0.6), 2, 3); }
+          for (let a = 0; a <= 240; a++) { const th = Math.PI + (a / 240) * Math.PI, y = Math.round(cy + Math.sin(th) * r * 0.6), h = Math.min(3, -y); if (h > 0) g.fillRect(Math.round(cx + Math.cos(th) * r), sy(y), 2, h); }
         }
         g.globalAlpha = 1;
       }
@@ -334,7 +342,7 @@
           g.fillStyle = '#fff6f9'; g.fillRect(bx + ox + 1, sy(by + oy + 1), 1, 1);
         });
       }
-      const x = this.AX + sc.side * 205;
+      const x = this.AX + SPOTS.piece[sc.side];
       if (sc.piece === 'windmill') {
         for (let j = 0; j < 34; j++) { const half = 5 + Math.round((j / 34) * 4); g.fillStyle = j === 0 ? C.k : C.n; g.fillRect(x - half, sy(-34 + j), half * 2, 1); g.fillStyle = C.k; g.fillRect(x - half - 1, sy(-34 + j), 1, 1); g.fillRect(x + half, sy(-34 + j), 1, 1); }
         g.fillStyle = C.r; g.fillRect(x - 6, sy(-38), 12, 4); g.fillRect(x - 4, sy(-40), 8, 2);
@@ -345,7 +353,7 @@
           for (let r = 2; r <= 18; r++) {
             const px = Math.round(x + Math.cos(th) * r), py = sy(hy + Math.sin(th) * r);
             g.fillStyle = C.B; g.fillRect(px, py, 1, 1);
-            if (r > 6) { g.fillStyle = C.n; g.fillRect(Math.round(px - Math.sin(th) * 2), Math.round(py + Math.cos(th) * 2), 2, 2); }
+            if (r > 6) { g.fillStyle = C.n; for (let o = 1; o <= 3; o++) g.fillRect(Math.round(px - Math.sin(th) * o), Math.round(py + Math.cos(th) * o), 1, 1); }
           }
         }
         g.fillStyle = C.k; g.fillRect(x - 1, sy(hy) - 1, 3, 3);
@@ -360,7 +368,7 @@
         for (let i = -20; i <= 20; i++) { const h = Math.round(8 * (1 - (i / 20) ** 2)); g.fillStyle = i % 3 ? C.b : C.B; g.fillRect(x + i, sy(-h - 2), 1, 2); if (i % 5 === 0) { g.fillStyle = C.B; g.fillRect(x + i, sy(-h - 7), 1, 5); } }
         for (let i = -20; i <= 20; i++) { const h = Math.round(8 * (1 - (i / 20) ** 2)); g.fillStyle = C.B; g.fillRect(x + i, sy(-h - 7), 1, 1); }
       } else if (sc.piece === 'lighthouse') {
-        const lx = this.AX + sc.side * 150, base = -10;
+        const lx = x, base = 0;
         for (let j = 0; j < 22; j++) { const half = 2 + Math.round((j / 22) * 2); g.fillStyle = Math.floor(j / 4) % 2 ? C.R : C.n; g.fillRect(lx - half, sy(base - 22 + j), half * 2, 1); }
         g.fillStyle = C.k; g.fillRect(lx - 3, sy(base - 25), 6, 3);
         const on = Math.floor(now / 700) % 2;
@@ -377,7 +385,11 @@
         if (pr.id === 'chimes') {
           const amp = poked ? 2 : 1;
           g.fillStyle = C.B; g.fillRect(pr.x, sy(-16), 1, 16); g.fillRect(pr.x, sy(-16), 12, 1);
-          for (let i = 0; i < 3; i++) { const sw = Math.round(Math.sin(now / 500 + i) * amp); g.fillStyle = C.k; g.fillRect(pr.x + 3 + i * 4, sy(-15), 1, 3); g.fillStyle = C.s; g.fillRect(pr.x + 3 + i * 4 + sw, sy(-12), 1, 4 + (i % 2) * 2); }
+          for (let i = 0; i < 3; i++) {
+            const sw = Math.sin(now / 500 + i) * amp, len = 4 + (i % 2) * 2, cx = pr.x + 3 + i * 4;
+            g.fillStyle = C.k; g.fillRect(cx, sy(-15), 1, 3);
+            g.fillStyle = C.s; for (let j = 0; j < len; j++) g.fillRect(cx + Math.round((sw * (j + 1)) / len), sy(-12 + j), 1, 1);
+          }
           continue;
         }
         drawRowsK(g, pr.rows, pr.x, sy(pr.y - hop), K);
@@ -535,7 +547,7 @@
       if (SLOTS[id] != null) { const rows = ITEMS[id]; return { x: this.AX + SLOTS[id], y: -rows.length * K }; }
       if (id === 'kite') return { x: this.AX + 120, y: -Math.round(this.VH * 0.42) };
       if (id === 'balloon') return { x: this.AX - 140, y: -Math.round(this.VH * 0.5) };
-      if (id === 'island') return { x: this.AX + 140, y: -14 };
+      if (id === 'island') return { x: this.AX + SPOTS.island + 10, y: -14 };
       if (id === 'lanterns') return { x: this.AX, y: -50 };
       return { x: this.AX, y: -80 };
     }
@@ -897,7 +909,7 @@
         const sway = Math.round(Math.sin(now / 1700 + x) * 0.6);
         drawRowsK(g, TREE, x - 14 + sway, sy(-TREE.length * K), K);
       }
-      for (const x of this.bushes) drawRowsK(g, BUSH, x, sy(-BUSH.length * K + 1), K);
+      for (const x of this.bushes) drawRowsK(g, BUSH, x, sy(-BUSH.length * K), K);
       for (const fl of this.flowers) {
         const sway = Math.round(Math.sin(now / 900 + fl.ph) * 1.2);
         g.fillStyle = C.g; g.fillRect(fl.x, sy(-fl.h), 1, fl.h);
@@ -915,14 +927,15 @@
           let x = this.AX + SLOTS[id], y = -rows.length * K - drop;
           const w = rows[0].length * K;
           if (x + w < 0 || x > this.W) continue;
-          if (a === 'bob') y += Math.round(Math.sin(now / 500 + x) * 1.2) - 1;
-          if (a === 'hop') y -= Math.floor(now / 140 + x) % 14 < 2 ? 3 : 0;
           if (a === 'sway') x += Math.round(Math.sin(now / 800) * 1.5);
           if (d.poke && now - d.poke < 450 && !this.reduced) y -= Math.round(Math.sin(((now - d.poke) / 450) * Math.PI) * 5);
           drawRowsK(g, rows, x, sy(y), K);
           if (d.flashAt && now - d.flashAt < 160) { g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(x - 10, sy(y) - 10, w + 20, 24); }
           const ty = sy(y);
-          if (a === 'glint') { const i = Math.floor(now / 90) % 30; if (i < rows.length) { g.fillStyle = '#ffffff'; g.fillRect(x + w / 2, ty + i * K, K, K); } }
+          if (a === 'glint') {
+            const i = Math.floor(now / 90) % 30;
+            if (i < rows.length) { const cols = [...rows[i]].flatMap((ch, j) => (ch === '.' ? [] : [j])), mid = rows[i].length / 2, c = cols.reduce((a2, b) => (Math.abs(b - mid) < Math.abs(a2 - mid) ? b : a2)); g.fillStyle = '#ffffff'; g.fillRect(x + c * K, ty + i * K, K, K); }
+          }
           if (a === 'flash' && Math.floor(now / 100) % 34 === 0) { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(x - 6, ty - 6, w + 12, 16); }
           if (a === 'flutter' && Math.floor(now / 400) % 2) { g.fillStyle = C.n; g.fillRect(x + K * 2, ty + K * 2 - 2, K * 2, 2); }
           if (a === 'flame') {
@@ -937,13 +950,20 @@
           drawRowsK(g, BALLOON, bx, sy(by), K);
         } else if (id === 'kite') {
           const kx = this.AX + 120 + Math.round(Math.sin(now / 1300) * 8), ky = -Math.round(this.VH * 0.42) + Math.round(Math.sin(now / 900) * 4) - drop;
-          const ax = this.AX + 92;
+          const ax = this.AX + SPOTS.kite;
           g.fillStyle = C.k;
-          for (let i = 0; i <= 40; i++) { const u = i / 40; g.fillRect(Math.round(ax + (kx + 9 - ax) * u), sy(Math.round((ky + 18) * u + Math.sin(u * Math.PI) * 10)), 1, 1); }
-          for (let i = 1; i <= 6; i++) { g.fillStyle = i % 2 ? C.r : C.y; g.fillRect(kx + 8 + Math.round(Math.sin(now / 200 + i) * 2), sy(ky + 18 + i * 4), 2, 2); }
+          const pts = [];
+          for (let i = 0; i <= 40; i++) { const u = i / 40; pts.push([Math.round(ax + (kx + 9 - ax) * u), Math.min(-1, Math.round((ky + 18) * u + Math.sin(u * Math.PI) * 10))]); }
+          line(g, pts, sy);
+          const tail = [[kx + 9, ky + 17]];
+          for (let i = 1; i <= 6; i++) tail.push([kx + 9 + Math.round(Math.sin(now / 200 + i) * 2), ky + 18 + i * 4]);
+          g.fillStyle = C.k; line(g, tail, sy);
+          for (let i = 1; i <= 6; i++) { g.fillStyle = i % 2 ? C.r : C.y; g.fillRect(tail[i][0] - 1, sy(tail[i][1]), 2, 2); }
           drawRowsK(g, ITEMS.kite, kx, sy(ky), K);
         } else if (id === 'lanterns') {
-          const x0 = Math.max(0, this.AX - 200), x1 = Math.min(this.W, this.AX + 200);
+          const x0 = Math.max(0, this.AX + SPOTS.poles[0]), x1 = Math.min(this.W, this.AX + SPOTS.poles[1] + 1);
+          g.fillStyle = C.B;
+          for (const px of [x0, x1 - 1]) { g.fillRect(px, sy(-80 - drop), 1, 80 + drop); g.fillRect(px - 1, sy(-81 - drop), 3, 1); }
           for (let x = x0; x < x1; x++) {
             const u = (x - x0) / (x1 - x0), yy = -78 + Math.round(Math.sin(u * Math.PI) * 10) - drop;
             g.fillStyle = C.k; g.fillRect(x, sy(yy), 1, 1);
@@ -954,14 +974,15 @@
             }
           }
         } else if (id === 'island') {
-          const x = this.AX + 170;
-          if (x > this.W) continue;
-          const y = -20 - drop, wave = Math.floor(now / 500) % 2;
-          g.fillStyle = '#a9d8ff'; g.fillRect(x - 10, sy(y + 5), 60, 2);
-          g.fillStyle = C.n; for (let i = 0; i < 5; i++) g.fillRect(x - 8 + i * 12 + wave * 3, sy(y + 5), 3, 1);
-          g.fillStyle = C.Y; g.fillRect(x, sy(y + 2), 40, 3); g.fillRect(x + 6, sy(y), 28, 2);
-          g.fillStyle = C.B; g.fillRect(x + 24, sy(y - 12), 2, 12);
-          g.fillStyle = C.g; g.fillRect(x + 18, sy(y - 14), 14, 2); g.fillRect(x + 16, sy(y - 12), 4, 2); g.fillRect(x + 30, sy(y - 12), 4, 2);
+          const x = this.AX + SPOTS.island;
+          if (x + 50 < 0 || x - 10 > this.W) continue;
+          const y = -drop, wave = Math.floor(now / 500) % 2;
+          g.fillStyle = '#7fb8e8'; g.fillRect(x - 10, sy(0), 60, 4);
+          g.fillStyle = '#a9d8ff'; g.fillRect(x - 10, sy(0), 60, 1);
+          g.fillStyle = C.n; for (let i = 0; i < 5; i++) g.fillRect(x - 8 + i * 12 + wave * 3, sy(1), 3, 1);
+          g.fillStyle = C.Y; g.fillRect(x, sy(y - 3), 40, 3); g.fillRect(x + 6, sy(y - 5), 28, 2);
+          g.fillStyle = C.B; g.fillRect(x + 24, sy(y - 17), 2, 12);
+          g.fillStyle = C.g; g.fillRect(x + 18, sy(y - 19), 14, 2); g.fillRect(x + 16, sy(y - 17), 4, 2); g.fillRect(x + 30, sy(y - 17), 4, 2);
         }
       }
     }
@@ -1106,4 +1127,5 @@
   }
 
   KD.Scene = Scene;
+  KD.SCENE_ART = { K, SLOTS, SPOTS, ANIM, BALLOON, BURIED, FISH, PLANE };
 })(globalThis);
