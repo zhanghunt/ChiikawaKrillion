@@ -1,0 +1,10 @@
+{
+  "name": "kusa-daily",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A daily Chiikawa trivia game where rarer answers have deeper roots.",
+  "scripts": {
+    "test": "node --test tests/",
+    "start": "python -m http.server 8765"
+  }
+}
