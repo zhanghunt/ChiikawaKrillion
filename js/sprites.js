@@ -15,6 +15,7 @@
     '.kkkkkkkkkkkk.',
   ];
   const PURIN_BLINK = PURIN.map((row, i) => (i === 6 ? '..kYYYYYYYYk..' : row));
+  const PURIN_HAPPY = PURIN.map((row, i) => (i === 5 ? '..kYwYYYYYYk..' : i === 6 ? '..kYkkYYkkYk..' : i === 7 ? '..kpYYkkYYpk..' : i === 8 ? '..kYYYrrYYYk..' : row));
 
   const ICON = {
     dirt: ['........', '........', '........', '........', '..b.b...', '.bbbbbb.', 'bbBbbBbb', 'BBBBBBBB'],
@@ -47,6 +48,15 @@
     bento: ['kkkkkkkkkk', 'kwwwkGGRyk', 'kwkwkGRRyk', 'kwwwkyyGGk', 'kkkkkkkkkk', '.BBBBBBBB.'],
     kite: ['....r....', '...rpr...', '..rpppr..', '.rpppppr.', 'rrrrrrrrr', '.rpppppr.', '..rpppr..', '...rpr...', '....r....'],
   });
+  const PROPS = {
+    mailbox: ['.rrrr.', 'rrrrrr', 'rrnrrr', 'rrrrrr', '..B...', '..B...', '..B...'],
+    scarecrow: ['...yy...', '..yYYy..', '..ykky..', 'BBBbbBBB', '...bb...', '...pp...', '...B....', '...B....', '..B.B...'],
+    wheelbarrow: ['.........B', 'bbbbbbbB..', 'bBbbbbbB..', '.bbbbbb...', '..kk......', '.k..k.....'],
+    blanket: ['..b.b.....', '.bBbB.....', 'rnrnrnrnrn', 'nrnrnrnrnr'],
+    lantern: ['..QQ..', '.QQQQ.', 'QQQQQQ', '.QyyQ.', '.QQQQ.', '..QQ..', '.QQQQ.'],
+    chimes: ['BBBBBBB', 'B......', 'B.k.k.k', 'B.s.s.s', 'B.s.s.s', 'B...s..', 'B......', 'B......'],
+  };
+  const MOON = ['..yyy...', '.yYYyy..', 'yYYYy...', 'yYYy....', 'yYYy....', 'yYYYy...', '.yYYyy..', '..yyy...'];
   const TREE = ['....GGGGGG....', '..GGggggggGG..', '.GggggGggggggG', 'GggGgggggggGgG', 'GgggggggGggggG', 'GggggGgggggggG', '.GgggggggggGG.', '..GGggggGGG...', '....GGBBGG....', '......BB......', '......BB......', '......BB......', '.....BBBB.....'];
   const BUSH = ['..GGGG..', '.GgggGG.', 'GgGggggG', 'GggggGgG', '.GGGGGG.'];
   function drawRowsK(ctx, rows, x, y, k) {
@@ -121,5 +131,5 @@
     return Array.from({ length: 20 }, (_, i) => `<i class="spark${i % 3 ? '' : ' s'}" style="left:${(i * 37) % 100}%;animation-duration:${14 + (i * 7) % 12}s;animation-delay:${-(i * 3.1) % 26}s"></i>`).join('');
   }
 
-  root.KD = Object.assign(root.KD || {}, { SPR: { C, PURIN, PURIN_BLINK, ICON, ITEMS, TREE, BUSH, drawRowsK, TUFT, svg, rects, drawRows, panorama, clouds, sparks } });
+  root.KD = Object.assign(root.KD || {}, { SPR: { C, PURIN, PURIN_BLINK, PURIN_HAPPY, ICON, ITEMS, PROPS, MOON, TREE, BUSH, drawRowsK, TUFT, svg, rects, drawRows, panorama, clouds, sparks } });
 })(globalThis);

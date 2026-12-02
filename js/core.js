@@ -34,6 +34,13 @@
       .join(' ');
   }
   const compact = (n) => n.replace(/ /g, '');
+  const single = (w) => {
+    if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
+    if (w.length > 4 && /(ch|sh|x|z|ss)es$/.test(w)) return w.slice(0, -2);
+    if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
+    return w;
+  };
+  const loose = (n) => n.split(' ').map(single).join('');
   const sortedCompact = (n) => n.split(' ').sort().join('');
 
   function lev(a, b, max = Infinity) {
@@ -68,7 +75,7 @@
         const parts = entry.split('|');
         const aliases = parts.map((p) => {
           const n = norm(p);
-          return { t: p.trim(), n, c: compact(n), s: sortedCompact(n) };
+          return { t: p.trim(), n, c: compact(n), s: sortedCompact(n), l: loose(n) };
         }).filter((a) => a.n);
         answers.push({ display: parts[0], tier: TIER_INDEX[t.key], aliases });
       }
@@ -79,15 +86,18 @@
   function matchAnswer(question, input) {
     const n = norm(input);
     if (!n || STOP.has(n)) return { ok: false, reason: 'stop', word: String(input).trim() };
-    const c = compact(n), s = sortedCompact(n);
+    const c = compact(n), s = sortedCompact(n), l = loose(n);
     for (const ans of question.answers) {
       for (const al of ans.aliases) if (al.c === c || al.s === s) return { ok: true, answer: ans, how: 'exact' };
+    }
+    for (const ans of question.answers) {
+      for (const al of ans.aliases) if (al.l === l) return { ok: true, answer: ans, how: 'plural' };
     }
     const padded = ' ' + n + ' ';
     let best = null, bestLen = 0;
     for (const ans of question.answers) {
       for (const al of ans.aliases) {
-        if (al.c.length >= 4 && al.c.length > bestLen && padded.includes(' ' + al.n + ' ')) { best = ans; bestLen = al.c.length; }
+        if (al.c.length >= 2 && al.c.length > bestLen && padded.includes(' ' + al.n + ' ')) { best = ans; bestLen = al.c.length; }
       }
     }
     if (best) return { ok: true, answer: best, how: 'contains' };
@@ -110,7 +120,7 @@
     const local = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
     return Math.floor((local - EPOCH) / 86400000) + 1;
   }
-  const setIndex = (dayNo) => (((dayNo - 1) % PER_DAY) + PER_DAY) % PER_DAY;
+  const setIndex = (dayNo, total = PER_DAY) => (((dayNo - 1) % total) + total) % total;
 
   function hash(str) {
     let h = 2166136261 >>> 0;
@@ -222,6 +232,18 @@
   ];
   const unlockedAt = (pts) => UNLOCKS.filter((u) => pts >= u.at);
 
+  const SET_PIECES = ['windmill', 'cherry', 'bridge', 'lighthouse'];
+  const PROP_POOL = ['mailbox', 'scarecrow', 'wheelbarrow', 'blanket', 'lantern', 'chimes'];
+  function dailyScene(dayNo) {
+    const r = rng(hash('scene-' + dayNo));
+    const piece = SET_PIECES[Math.floor(r() * SET_PIECES.length)];
+    const side = r() < 0.5 ? -1 : 1;
+    const count = 4 + Math.floor(r() * 3);
+    const pool = PROP_POOL.slice();
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    return { piece, side, props: pool.slice(0, count), rainbow: r() < 0.18, balloons: r() < 0.18 };
+  }
+
   function score(results) {
     return results.reduce((s, r) => s + (r && r.tier != null ? TIERS[r.tier].pts : 0), 0);
   }
@@ -232,7 +254,7 @@
     return `Kusa Daily No.${String(dayNo).padStart(3, '0')} · ${total}/${MAX_DAY_SCORE}\n${row}`;
   }
 
-  const api = { TIERS, TIER_INDEX, TIME_LIMIT, PER_DAY, MAX_DAY_SCORE, EPOCH, ROOT_MAX_X, STOP, norm, lev, buildQuestion, matchAnswer, dayNumber, setIndex, hash, rng, generateRoot, effects, score, shareText, UNLOCKS, unlockedAt };
+  const api = { TIERS, TIER_INDEX, TIME_LIMIT, PER_DAY, MAX_DAY_SCORE, EPOCH, ROOT_MAX_X, STOP, norm, lev, buildQuestion, matchAnswer, dayNumber, setIndex, hash, rng, generateRoot, effects, score, shareText, UNLOCKS, unlockedAt, SET_PIECES, PROP_POOL, dailyScene };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KD = Object.assign(root.KD || {}, api);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

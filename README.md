@@ -37,11 +37,11 @@ As the day's score grows, items that nod to the story drop into the meadow (`KD.
 
 ## Daily rotation
 
-Day 1 is 1 December 2026, in the player's local time. The week of questions in `js/questions.js` repeats every 7 days. Progress is saved in `localStorage`, so each day can be played once.
+Day 1 is 1 December 2026, in the player's local time. The 30 days of questions in `js/questions.js` repeat after a month. Progress is saved in `localStorage`, so each day can be played once.
 
 ## Files
 
-- `js/questions.js` holds the 49 questions. Each answer is `Display name|alias|alias`, and each question has exactly one `golden` answer.
+- `js/questions.js` holds 210 questions (30 days of 7), written as `Q(question, dirt, sprout, clover, dandelion, daikon, golden)`. Answers in a tier are separated by `;`, spellings by `|`, and character nicknames (Hachi, Kuri, Kani-chan...) are added automatically. Each question has exactly one golden answer.
 - `js/core.js` handles tiers, answer matching, daily rotation, root generation and share text.
 - `js/pull.js` draws the pull animation on a canvas.
 - `js/sprites.js` holds the pixel art.
@@ -53,6 +53,6 @@ Day 1 is 1 December 2026, in the player's local time. The week of questions in `
 npm test
 ```
 
-The tests check the question set (counts, one golden root each, no clashing aliases), answer matching (did-you-mean corrections, junk rejection), root depth by tier, effect strength by tier, the daily rotation and the share text.
+The tests check the question set (counts, one golden root each, no clashing aliases), answer matching (did-you-mean corrections, junk rejection), root depth by tier, effect strength by tier, the daily rotation and the share text. `tests/fan-guesses.json` holds about 3,800 answers fans would type; every one must keep being accepted.
 
 Fan-made. Not affiliated with Chiikawa, Nagano or Krillion. Purin and all art are original.

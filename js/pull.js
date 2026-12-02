@@ -1,6 +1,6 @@
 (function (root) {
   const KD = root.KD;
-  const { C, PURIN, PURIN_BLINK, TUFT, ITEMS, TREE, BUSH, drawRows, drawRowsK } = KD.SPR;
+  const { C, PURIN, PURIN_BLINK, PURIN_HAPPY, ICON, TUFT, ITEMS, PROPS, MOON, TREE, BUSH, drawRows, drawRowsK } = KD.SPR;
   const LAYERS = [[0, '#7fcf9a', ''], [2, '#4fb594', ''], [6, '#c9906a', 'TOPSOIL'], [24, '#b07b57', 'PEBBLES'], [50, '#a46a52', 'CLAY'], [86, '#8f5a4c', 'DEEP CLAY'], [135, '#7c5560', 'BEDROCK'], [185, '#5f4250', 'DEEP ROCK'], [245, '#4b3b58', 'CRYSTAL CAVES'], [298, '#7a5530', 'GOLDEN CORE'], [360, '#3c2430', '']];
   const layerAt = (y) => { let c = LAYERS[0][1]; for (const [d, col] of LAYERS) if (y >= d) c = col; return c; };
   const shade = (hex, f) => {
@@ -33,6 +33,7 @@
     camera: 'flash', sickle: 'glint', sword: 'glint', can: 'drip', books: 'sparkle', mushrooms: 'sparkle', cave: 'glow', board: 'flutter', tent: 'glow',
   };
   const K = 2;
+  const LEAF = [['#a0715a', '#8a5f3e'], ['#4fb594', '#7fcf9a'], ['#4fb594', '#9be3c9'], ['#ffe08a', '#ffd34d'], ['#fff6f9', '#7fcf9a'], ['#ffd34d', '#fff3b0']];
   const BURIED = {
     pouch: ['.kk.', 'krrk', 'rrrr', 'rrrr', '.rr.'],
     lemon: ['.yyy.', 'yyyyy', 'yyyyy', '.yyy.'],
@@ -110,6 +111,8 @@
       const r = KD.rng(7);
       g.fillStyle = 'rgba(255,246,249,.5)';
       for (let i = 0; i < W / 6; i++) g.fillRect(Math.floor(r() * W), Math.floor(at(TOP + r() * (-TOP - 40))), 1, 1);
+      g.fillStyle = '#e8b4d8';
+      for (let x = 0; x < W; x++) { const h = 14 + Math.round(6 * Math.sin(x / 41 + 0.7) + 4 * Math.sin(x / 17 + 2.1)); g.fillRect(x, at(-h), 1, h); }
       g.fillStyle = '#f3a3c2';
       for (let x = 0; x < W; x++) { const h = 6 + Math.round(4 * Math.sin(x / 23) + 3 * Math.sin(x / 9 + 1)); g.fillRect(x, at(-h), 1, h); }
       g.fillStyle = '#efb3cb';
@@ -226,6 +229,184 @@
 
     setDay(dow) { this.weather = WEATHER[((dow % 7) + 7) % 7]; }
 
+    setScene(sc) { this.daily = sc; }
+
+    cloudAt(i, now) {
+      const w = 14 + i * 5;
+      return { w, x: Math.round(((now / (900 + i * 400) + i * 97) % (this.W + 60)) - 30), y: -this.SURF * (0.5 + i * 0.1) - i * 6 };
+    }
+
+    moonAt() { return { x: Math.round(this.AX + this.VW * 0.34), y: -Math.round(this.VH * 0.46) }; }
+
+    toWorld(cx, cy) {
+      const v = this.view;
+      if (!v) return null;
+      const bx = v.x0 + (cx / innerWidth) * v.sw, by = v.y0 + (cy / innerHeight) * v.sh;
+      return { x: bx, y: by + this.camY };
+    }
+
+    click(cx, cy, now) {
+      const p = this.toWorld(cx, cy);
+      if (!p) return null;
+      const inBox = (x, y, w, h, pad = 3) => p.x >= x - pad && p.x <= x + w + pad && p.y >= y - pad && p.y <= y + h + pad;
+      if (inBox(this.PX, -12 - this.dy, 14, 12)) {
+        this.pokes = (this.pokes || []).filter((t) => now - t < 1000).concat(now);
+        this.purinPoke = now;
+        if (this.pokes.length >= 3) { this.purinSpin = now; this.pokes = []; }
+        this.spawn(this.PX + 7, -16 - this.dy, (Math.random() - 0.5) * 0.3, -0.4, '#ff8fb8', 1, 'heart');
+        return this.purinSpin === now ? 'spin' : 'purin';
+      }
+      const m = this.moonAt();
+      if (inBox(m.x, m.y, 8, 8, 4)) {
+        this.moonClicks = (this.moonClicks || []).filter((t) => now - t < 4000).concat(now);
+        for (let i = 0; i < 6; i++) this.spawn(m.x + 4, m.y + 4, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.2, C.y, 1, 'spark');
+        if (this.moonClicks.length >= 3) { this.meteorsUntil = now + 6000; this.moonClicks = []; return 'meteors'; }
+        return 'moon';
+      }
+      for (let i = 0; i < 4; i++) {
+        const cl = this.cloudAt(i, now);
+        if (inBox(cl.x - 2, cl.y - 3, cl.w + 4, 6, 3)) {
+          this.pudding = this.pudding || [];
+          this.pudding[i] = !this.pudding[i];
+          return 'pudding';
+        }
+      }
+      for (const [id, d] of this.decor) {
+        const box = this.decorBox(id, now);
+        if (box && inBox(box.x, box.y, box.w, box.h, 2)) { this.poke(id, d, box, now); return 'item:' + id; }
+      }
+      for (const pr of this.propSpots()) {
+        if (inBox(pr.x, pr.y, pr.w, pr.h, 2)) { this.propPoke = { id: pr.id, at: now }; this.spawn(pr.x + pr.w / 2, pr.y, 0, -0.2, C.y, 1, 'spark'); return 'prop:' + pr.id; }
+      }
+      return null;
+    }
+
+    decorBox(id, now) {
+      if (ITEMS[id] && SLOTS[id] != null) { const rows = ITEMS[id]; return { x: this.AX + SLOTS[id], y: -rows.length * K, w: rows[0].length * K, h: rows.length * K }; }
+      if (id === 'kite') return { x: this.AX + 120 + Math.round(Math.sin(now / 1300) * 8), y: -Math.round(this.VH * 0.42), w: 18, h: 18 };
+      if (id === 'balloon') return { x: this.AX - 150, y: -Math.round(this.VH * 0.5), w: 24, h: 26 };
+      if (id === 'island') return { x: this.AX + 170, y: -34, w: 40, h: 20 };
+      return null;
+    }
+
+    poke(id, d, box, now) {
+      d.poke = now;
+      const cx = box.x + box.w / 2, top = box.y;
+      const n = (k) => { for (let i = 0; i < k; i++) this.spawn(cx + (Math.random() - 0.5) * box.w, top + Math.random() * 4, (Math.random() - 0.5) * 0.5, -0.3 - Math.random() * 0.4, POP[i % POP.length], 1, 'spark'); };
+      if (id === 'ramen' || id === 'bento') for (let i = 0; i < 6; i++) this.spawn(cx + (Math.random() - 0.5) * 8, top - 2, (Math.random() - 0.5) * 0.2, -0.35, '#fff6f9', 2, 'puff');
+      else if (id === 'guitar') for (let i = 0; i < 4; i++) this.spawn(cx + (i - 2) * 3, top - 2 - i * 3, (Math.random() - 0.5) * 0.3, -0.4, i % 2 ? C.r : C.k, 1, 'note');
+      else if (id === 'lemons') this.spawn(box.x + box.w, -2, 0.9, 0, C.y, 2, 'roll');
+      else if (id === 'board') for (let i = 0; i < 3; i++) this.spawn(cx, top + 4, (Math.random() - 0.5) * 1.5, -1.2, '#fff6f9', 2, 'leaf');
+      else if (id === 'camera') d.flashAt = now;
+      else if (id === 'house' || id === 'campfire') for (let i = 0; i < 5; i++) this.spawn(cx + (Math.random() - 0.5) * 6, top, (Math.random() - 0.5) * 0.3, -0.5, id === 'house' ? '#efe3ea' : '#ffd34d', id === 'house' ? 3 : 1, id === 'house' ? 'puff' : 'ember');
+      else if (id === 'can') for (let i = 0; i < 6; i++) this.spawn(box.x + box.w + 1, top + 6, 0.3 + Math.random() * 0.4, 0, C.s, 1, 'drop');
+      else n(id === 'wand' ? 14 : 7);
+    }
+
+    propSpots() {
+      if (!this.daily) return [];
+      const offs = [-300, -205, -112, 128, 205, 316];
+      return this.daily.props.map((id, i) => {
+        if (id === 'chimes') return { id, x: this.AX + offs[i], y: -16, w: 14, h: 16 };
+        const rows = PROPS[id];
+        return { id, x: this.AX + offs[i], y: -rows.length * K, w: rows[0].length * K, h: rows.length * K, rows };
+      });
+    }
+
+    drawScenery(g, now, sy) {
+      const sc = this.daily;
+      if (!sc) return;
+      if (sc.rainbow) {
+        const cx = this.AX - 40, cy = -6, cols = ['#ff8fb8', '#ffd34d', '#9be3c9', '#a9d8ff', '#c9b6ff'];
+        g.globalAlpha = 0.5;
+        for (let b = 0; b < cols.length; b++) {
+          const r = 120 - b * 4;
+          g.fillStyle = cols[b];
+          for (let a = 0; a <= 120; a++) { const th = Math.PI + (a / 120) * Math.PI; g.fillRect(Math.round(cx + Math.cos(th) * r), sy(cy + Math.sin(th) * r * 0.6), 2, 3); }
+        }
+        g.globalAlpha = 1;
+      }
+      if (sc.balloons) {
+        const t = (now / 38000) % 1, bx = Math.round(-20 + (this.W + 40) * t), by = -Math.round(this.VH * 0.55) + Math.round(Math.sin(now / 900) * 4);
+        [['#ff8fb8', 0, 0], ['#ffd34d', 6, -4], ['#9be3c9', 11, 1]].forEach(([c, ox, oy]) => {
+          g.fillStyle = C.k; g.fillRect(bx + ox + 2, sy(by + oy + 6), 1, 8);
+          g.fillStyle = c; g.fillRect(bx + ox, sy(by + oy), 5, 5); g.fillRect(bx + ox + 1, sy(by + oy - 1), 3, 7);
+          g.fillStyle = '#fff6f9'; g.fillRect(bx + ox + 1, sy(by + oy + 1), 1, 1);
+        });
+      }
+      const x = this.AX + sc.side * 205;
+      if (sc.piece === 'windmill') {
+        for (let j = 0; j < 34; j++) { const half = 5 + Math.round((j / 34) * 4); g.fillStyle = j === 0 ? C.k : C.n; g.fillRect(x - half, sy(-34 + j), half * 2, 1); g.fillStyle = C.k; g.fillRect(x - half - 1, sy(-34 + j), 1, 1); g.fillRect(x + half, sy(-34 + j), 1, 1); }
+        g.fillStyle = C.r; g.fillRect(x - 6, sy(-38), 12, 4); g.fillRect(x - 4, sy(-40), 8, 2);
+        g.fillStyle = C.B; g.fillRect(x - 2, sy(-8), 4, 8); g.fillStyle = C.s; g.fillRect(x - 2, sy(-24), 4, 4);
+        const ang = now / 1600, hy = -32;
+        for (let b = 0; b < 4; b++) {
+          const th = ang + (b * Math.PI) / 2;
+          for (let r = 2; r <= 18; r++) {
+            const px = Math.round(x + Math.cos(th) * r), py = sy(hy + Math.sin(th) * r);
+            g.fillStyle = C.B; g.fillRect(px, py, 1, 1);
+            if (r > 6) { g.fillStyle = C.n; g.fillRect(Math.round(px - Math.sin(th) * 2), Math.round(py + Math.cos(th) * 2), 2, 2); }
+          }
+        }
+        g.fillStyle = C.k; g.fillRect(x - 1, sy(hy) - 1, 3, 3);
+      } else if (sc.piece === 'cherry') {
+        g.fillStyle = C.B; g.fillRect(x - 2, sy(-18), 4, 18); g.fillRect(x - 6, sy(-20), 4, 2); g.fillRect(x + 2, sy(-22), 4, 2);
+        const blobs = [[0, -30, 14], [-12, -24, 9], [12, -26, 10], [-6, -36, 9], [7, -38, 8]];
+        for (const [ox, oy, r] of blobs) for (let j = -r; j <= r; j++) { const half = Math.round(Math.sqrt(r * r - j * j)); g.fillStyle = (j + ox) % 3 ? '#ffb7cf' : '#ff8fb8'; g.fillRect(x + ox - half, sy(oy + j * 0.7), half * 2, 1); }
+        if (!this.reduced && Math.random() < 0.08) this.spawn(x + (Math.random() - 0.5) * 30, -26, (Math.random() - 0.5) * 0.4, 0.3, Math.random() < 0.5 ? '#ffb7cf' : '#ff8fb8', 1, 'petal');
+      } else if (sc.piece === 'bridge') {
+        g.fillStyle = '#7fb8e8'; g.fillRect(x - 24, sy(0), 48, 4); g.fillStyle = '#a9d8ff'; g.fillRect(x - 24, sy(0), 48, 1);
+        g.fillStyle = C.n; for (let i = 0; i < 4; i++) g.fillRect(x - 22 + ((Math.floor(now / 300) * 5 + i * 13) % 44), sy(1), 2, 1);
+        for (let i = -20; i <= 20; i++) { const h = Math.round(8 * (1 - (i / 20) ** 2)); g.fillStyle = i % 3 ? C.b : C.B; g.fillRect(x + i, sy(-h - 2), 1, 2); if (i % 5 === 0) { g.fillStyle = C.B; g.fillRect(x + i, sy(-h - 7), 1, 5); } }
+        for (let i = -20; i <= 20; i++) { const h = Math.round(8 * (1 - (i / 20) ** 2)); g.fillStyle = C.B; g.fillRect(x + i, sy(-h - 7), 1, 1); }
+      } else if (sc.piece === 'lighthouse') {
+        const lx = this.AX + sc.side * 150, base = -10;
+        for (let j = 0; j < 22; j++) { const half = 2 + Math.round((j / 22) * 2); g.fillStyle = Math.floor(j / 4) % 2 ? C.R : C.n; g.fillRect(lx - half, sy(base - 22 + j), half * 2, 1); }
+        g.fillStyle = C.k; g.fillRect(lx - 3, sy(base - 25), 6, 3);
+        const on = Math.floor(now / 700) % 2;
+        g.fillStyle = on ? C.y : '#fff3b0'; g.fillRect(lx - 2, sy(base - 24), 4, 1);
+        if (on) { g.globalAlpha = 0.25; g.fillStyle = C.y; for (let r = 3; r < 40; r++) g.fillRect(lx + sc.side * -r, sy(base - 24) - Math.floor(r / 8), 1, 1 + Math.floor(r / 6)); g.globalAlpha = 1; }
+      }
+    }
+
+    drawProps(g, now, sy) {
+      for (const pr of this.propSpots()) {
+        if (pr.x + pr.w < 0 || pr.x > this.W) continue;
+        const poked = this.propPoke && this.propPoke.id === pr.id && now - this.propPoke.at < 500;
+        const hop = poked && !this.reduced ? Math.round(Math.sin(((now - this.propPoke.at) / 500) * Math.PI) * 4) : 0;
+        if (pr.id === 'chimes') {
+          const amp = poked ? 2 : 1;
+          g.fillStyle = C.B; g.fillRect(pr.x, sy(-16), 1, 16); g.fillRect(pr.x, sy(-16), 12, 1);
+          for (let i = 0; i < 3; i++) { const sw = Math.round(Math.sin(now / 500 + i) * amp); g.fillStyle = C.k; g.fillRect(pr.x + 3 + i * 4, sy(-15), 1, 3); g.fillStyle = C.s; g.fillRect(pr.x + 3 + i * 4 + sw, sy(-12), 1, 4 + (i % 2) * 2); }
+          continue;
+        }
+        drawRowsK(g, pr.rows, pr.x, sy(pr.y - hop), K);
+        if (pr.id === 'lantern' && Math.floor(now / 400) % 3) { g.globalAlpha = 0.4; g.fillStyle = C.y; g.fillRect(pr.x, sy(pr.y + 4), pr.w, 6); g.globalAlpha = 1; }
+      }
+    }
+
+    drawGrass(g, now, sy) {
+      const hx = this.holeX();
+      const wave = this.grassWave && now - this.grassWave.t0 < 1800 && !this.reduced ? this.grassWave : null;
+      for (let x = 0; x < this.W; x += 3) {
+        const h = 2 + ((x * 7) % 3);
+        let off = Math.sin(now / 900 + x / 11) * 0.6;
+        if (wave) { const age = (now - wave.t0) / 1800; off += wave.amp * (1 - age) * Math.sin((x - hx) / 7 - (now - wave.t0) / 90) * Math.exp(-Math.abs(x - hx) / 160); }
+        g.fillStyle = x % 2 ? C.g : C.G;
+        g.fillRect(x, sy(-h + 1), 1, h - 1);
+        g.fillRect(x + Math.round(off), sy(-h), 1, 1);
+      }
+    }
+
+    drawMoon(g, now, sy) {
+      const m = this.moonAt();
+      const p = Math.min(1, (this.score || 0) / 600);
+      g.globalAlpha = 0.55 + 0.45 * p;
+      drawRows(g, MOON, m.x, sy(m.y));
+      g.globalAlpha = 1;
+    }
+
+
     drawSky(g, now, sy) {
       const p = Math.min(1, (this.score || 0) / 600);
       const horizon = sy(0);
@@ -333,6 +514,7 @@
     reset() {
       this.mode = 'idle';
       this.root = null; this.tier = 0; this.particles = []; this.camY = this.CAM0; this.dy = 0; this.prevDy = 0;
+      this.bloomAt = 0; this.popAt = 0; this.happyAt = 0;
       this.reveal = 0; this.flash = 0; this.emitAcc = 0; this.snapState = null; this.ring = null; this.layerSeen = 1;
       this.hooks.depth(null);
     }
@@ -461,6 +643,11 @@
           this.reveal = D;
           this.camY = this.diveTarget + (this.CAM0 - this.diveTarget) * ease.inOut(ph.p);
           this.hooks.depth(null);
+          if (ph.p > 0.45) this.once('bloom', () => {
+            this.bloomAt = now;
+            this.hooks.sound('bloom', t);
+            if (!this.reduced) for (let i = 0; i < 6 + t * 2; i++) { const a = (i / (6 + t * 2)) * Math.PI * 2; this.spawn(this.holeX() + Math.cos(a) * 6, -6 + Math.sin(a) * 5, Math.cos(a) * 0.4, Math.sin(a) * 0.4 - 0.2, LEAF[t][i % 2], 1, 'spark'); }
+          });
         } else if (ph.name === 'tug' || ph.name === 'stop') {
           this.reveal = D; this.camY = this.CAM0;
           if (ph.name === 'tug') {
@@ -479,6 +666,9 @@
                 this.zoom = 1 + this.eff.punch;
                 if (this.eff.ring) this.ring = { t0: now, max: this.eff.ring };
                 this.burst(Math.round(this.eff.particles * 0.45), 3, 1.2, true);
+                this.popAt = now;
+                if (t >= 2) this.grassWave = { t0: now, amp: 1 + t * 0.8 };
+                for (let i = 0; i < 6 + t * 7; i++) this.spawn(this.holeX() + (Math.random() - 0.5) * 8, -8, (Math.random() - 0.5) * (2 + t * 0.4), -1.5 - Math.random() * (2 + t * 0.5), LEAF[t][i % 2], i % 3 ? 1 : 2, 'leaf');
               }
             });
             const e = t >= 3 ? ease.expo(ph.p) : ease.out(ph.p);
@@ -488,6 +678,9 @@
             this.once('settle', () => {
               this.hooks.sound('chime', t);
               this.hooks.slam(t);
+              this.hooks.sound('happy', t);
+              this.happyAt = now;
+              if (!this.reduced) for (let i = 0; i < 1 + Math.min(4, t); i++) this.spawn(this.PX + 9 + (Math.random() - 0.5) * 10, -18 - this.dy - i * 4, (Math.random() - 0.5) * 0.3, -0.35, i % 2 ? '#ff8fb8' : '#e85d8f', 1, 'heart');
               if (this.done) { const d = this.done; this.done = null; setTimeout(d, this.reduced ? 0 : 200); }
             });
             if (ph.name === 'settle' && ph.t < 520) f *= this.eff.slowmo;
@@ -535,6 +728,10 @@
       }
 
       if (!this.reduced) this.emit(now, f);
+      if (this.meteorsUntil && now < this.meteorsUntil && !this.reduced && Math.random() < 0.25 * f) {
+        const sx = Math.random() * this.W, sy0 = this.camY + Math.random() * this.H * 0.25 + this.offY;
+        for (let i = 0; i < 8; i++) this.spawn(sx - i * 2, sy0 - i, 2.8, 1.3, i < 2 ? '#ffffff' : C.y, 1, 'streak');
+      }
       if (this.decor.has('fireworks') && !this.reduced && Math.random() < 0.012 * f) {
         const x = 20 + Math.random() * (this.W - 40), y = this.camY + 20 + Math.random() * this.H * 0.3;
         const c = POP[Math.floor(Math.random() * 4)];
@@ -546,6 +743,9 @@
         if (p.kind === 'spark' || p.kind === 'puff' || p.kind === 'ember' || p.kind === 'streak') { p.x += p.vx * f; p.y += p.vy * f; continue; }
         if (p.kind === 'note') { p.x += (p.vx + Math.sin(p.life / 10) * 0.25) * f; p.y += p.vy * f; continue; }
         if (p.kind === 'fw') { p.vx *= Math.pow(0.95, f); p.vy = p.vy * Math.pow(0.95, f) + 0.03 * f; p.x += p.vx * f; p.y += p.vy * f; continue; }
+        if (p.kind === 'heart') { p.x += (p.vx + Math.sin(p.life / 9) * 0.2) * f; p.y += p.vy * f; continue; }
+        if (p.kind === 'roll') { p.x += p.vx * f; p.vx *= Math.pow(0.985, f); p.y = -2; if (Math.abs(p.vx) < 0.05) p.landed += f; continue; }
+        if (p.kind === 'leaf') { if (p.vy < 0.6) p.vy += 0.08 * f; p.vx *= Math.pow(0.97, f); p.x += (p.vx + Math.sin(p.life / 7) * 0.35) * f; p.y += p.vy * f; if (p.y >= -1) { p.y = -1; p.landed += f; } continue; }
         if (p.kind === 'petal') { p.x += (p.vx + Math.sin(p.life / 12) * 0.3) * f; p.y += p.vy * f; if (p.y >= -1) { p.y = -1; p.landed += f; } continue; }
         if (!p.landed) {
           p.vy += 0.2 * f; p.vx *= Math.pow(0.995, f); p.x += p.vx * f; p.y += p.vy * f;
@@ -560,6 +760,7 @@
         if (p.kind === 'puff') return p.life < 70;
         if (p.kind === 'note') return p.life < 80;
         if (p.kind === 'ember') return p.life < 36;
+        if (p.kind === 'heart') return p.life < 80;
         if (p.kind === 'streak') return p.life < 30;
         if (p.kind === 'fw') return p.life < 60;
         return p.landed < 120 && p.x > -20 && p.x < this.W + 20;
@@ -579,7 +780,7 @@
       const k = (rate) => 1 - Math.pow(rate, df);
       const hx = this.holeX(), ph = this.mode === 'pull' ? this.ph : null;
       let tz = 1.06 + 0.012 * Math.sin(now / 7000) + this.urgency * 0.1 + this.typeKick * 0.02;
-      let fx = hx - 8 + Math.sin(now / 11000) * 8, fy = -10, rate = 0.96, bias = 0;
+      let fx = hx - 8 + Math.sin(now / 11000) * 8, fy = -10, rate = 0.96, bias = 0, pan = 0.15;
       if (ph) {
         const D = this.root.depth, t = this.tier;
         const tip = this.root.main[Math.min(D, Math.max(0, Math.floor(this.reveal)))];
@@ -589,6 +790,8 @@
         else if (ph.name === 'tug' || ph.name === 'stop') {
           const p = ph.name === 'stop' ? 1 : ph.p;
           tz = 1.16 + t * 0.04 * p; fx = hx - 6; fy = -6; rate = 0.88;
+        } else if (ph.name === 'apex' && ph.t > 900) {
+          tz = 1.3 + 0.015 * Math.sin(now / 1800); fx = hx - 6; fy = -this.dy - 12; rate = 0.95; bias = -0.06; pan = 0.9;
         } else {
           const fit = (this.VH * 0.62) / (this.dy + 40);
           bias = 0.17;
@@ -600,6 +803,7 @@
       this.camFx += (fx - this.camFx) * k(0.88);
       this.camFy += (fy - this.camFy) * k(0.88);
       this.bias = (this.bias || 0) + (bias - (this.bias || 0)) * k(0.9);
+      this.pan = (this.pan || 0.15) + (pan - (this.pan || 0.15)) * k(0.95);
       this.typeKick *= Math.pow(0.95, df);
       this.jolt *= Math.pow(0.82, df);
     }
@@ -609,7 +813,8 @@
       const sw = this.VW / z, sh = this.VH / z;
       const fx = this.camFx, fy = this.camFy - this.camY;
       let cx = fx + (this.W / 2 - fx) / z, cy = fy + (this.H / 2 - fy) / z;
-      cx += (fx - cx) * 0.18; cy += (fy - cy) * 0.12; cy -= sh * this.bias;
+      const pw = this.reduced ? 0.15 : (this.pan || 0.15);
+      cx += (fx - cx) * Math.max(0.18, pw); cy += (fy - cy) * pw; cy -= sh * this.bias;
       if (!this.reduced) {
         if (this.shake > 0.15) { const a = this.shake * 0.5; cx += (Math.random() * 2 - 1) * a; cy += (Math.random() * 2 - 1) * a; }
         if (this.jolt > 0.2) cx += Math.sin(now / 22) * this.jolt * 0.4;
@@ -625,6 +830,7 @@
       this.mg.drawImage(this.buf, ix, iy, iw, ih, 0, 0, iw * n, ih * n);
       this.out.imageSmoothingEnabled = true;
       this.out.imageSmoothingQuality = 'high';
+      this.view = { x0, y0, sw, sh };
       this.out.drawImage(this.mid, (x0 - ix) * n, (y0 - iy) * n, sw * n, sh * n, 0, 0, this.cv.width, this.cv.height);
     }
 
@@ -712,7 +918,9 @@
           if (a === 'bob') y += Math.round(Math.sin(now / 500 + x) * 1.2) - 1;
           if (a === 'hop') y -= Math.floor(now / 140 + x) % 14 < 2 ? 3 : 0;
           if (a === 'sway') x += Math.round(Math.sin(now / 800) * 1.5);
+          if (d.poke && now - d.poke < 450 && !this.reduced) y -= Math.round(Math.sin(((now - d.poke) / 450) * Math.PI) * 5);
           drawRowsK(g, rows, x, sy(y), K);
+          if (d.flashAt && now - d.flashAt < 160) { g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(x - 10, sy(y) - 10, w + 20, 24); }
           const ty = sy(y);
           if (a === 'glint') { const i = Math.floor(now / 90) % 30; if (i < rows.length) { g.fillStyle = '#ffffff'; g.fillRect(x + w / 2, ty + i * K, K, K); } }
           if (a === 'flash' && Math.floor(now / 100) % 34 === 0) { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(x - 6, ty - 6, w + 12, 16); }
@@ -769,16 +977,27 @@
       g.drawImage(this.world, 0, cam - this.TOP, W, H, 0, 0, W, H);
       const sy = (y) => Math.round(y - cam);
 
-      g.fillStyle = '#fff6f9';
       for (let i = 0; i < 4; i++) {
-        const w = 14 + i * 5, x = Math.round(((now / (900 + i * 400) + i * 97) % (W + 60)) - 30), y = sy(-this.SURF * (0.5 + i * 0.1) - i * 6);
-        g.fillRect(x, y, w, 2); g.fillRect(x + 3, y - 2, w - 7, 2); g.fillRect(x - 2, y + 2, w + 4, 1);
+        const cl = this.cloudAt(i, now), x = cl.x, y = sy(cl.y), w = cl.w;
+        if (this.pudding && this.pudding[i]) {
+          g.fillStyle = C.k; g.fillRect(x - 1, y - 5, w + 2, 9);
+          g.fillStyle = '#fbe7a8'; g.fillRect(x, y - 1, w, 4);
+          g.fillStyle = '#8a5f3e'; g.fillRect(x + 1, y - 4, w - 2, 3);
+          g.fillStyle = '#5a3446'; g.fillRect(x + Math.round(w * 0.3), y + 1, 1, 1); g.fillRect(x + Math.round(w * 0.7), y + 1, 1, 1);
+        } else {
+          g.fillStyle = '#fff6f9';
+          g.fillRect(x, y, w, 2); g.fillRect(x + 3, y - 2, w - 7, 2); g.fillRect(x - 2, y + 2, w + 4, 1);
+        }
       }
 
       this.drawUnderground(g, now, sy);
       this.drawSky(g, now, sy);
+      this.drawMoon(g, now, sy);
+      this.drawScenery(g, now, sy);
       this.drawAmbient(g, now, sy);
+      this.drawProps(g, now, sy);
       this.drawDecor(g, now, sy);
+      this.drawGrass(g, now, sy);
       if (!this.reduced) this.drawWeather(g, now, sy, dt / 16.67);
 
       if (this.ring) {
@@ -822,7 +1041,20 @@
 
       if (this.root && this.dy > 0) this.drawRoot(g, now, false);
 
-      if (!(this.mode === 'snap' && this.fired.snap)) {
+      const bloomed = this.mode === 'pull' && this.bloomAt;
+      if (bloomed) {
+        const out = this.dy > 4;
+        const since = now - (out && this.popAt ? this.popAt : this.bloomAt);
+        const seq = out ? [1, 2, 3, 4, 4, 3] : [1, 2, 2, 1];
+        const k = since < seq.length * 70 && !this.reduced ? seq[Math.floor(since / 70)] : out ? 3 : 1;
+        const bob = out && since > 600 ? Math.round(Math.sin(now / 420)) : 0;
+        const icon = ICON[KD.TIERS[this.tier].key];
+        const px = ax0 + jit + this.sway(0, now) - 4 * k;
+        const py = sy(-8 * k - this.dy + 2 + bob);
+        g.fillStyle = C.k;
+        for (let j = 0; j < icon.length; j++) for (let i = 0; i < icon[j].length; i++) if (icon[j][i] !== '.') g.fillRect(px + i * k - 1, py + j * k - 1, k + 2, k + 2);
+        drawRowsK(g, icon, px, py, k);
+      } else if (!(this.mode === 'snap' && this.fired.snap)) {
         const tx = ax0 - 3 + jit + (this.mode === 'pull' ? this.sway(0, now) : Math.round(Math.sin(now / 900) * 0.6));
         drawRows(g, TUFT, tx, sy(-6 - this.dy));
       } else {
@@ -835,8 +1067,13 @@
       if (tug) { pxOff = -1 - Math.round(tugP * 2) + (Math.floor(now / 50) % 2 ? -1 : 0); pyOff = Math.floor(now / 70) % 2 ? 1 : 0; }
       let pY = -11 - this.dy + pyOff;
       if (this.mode === 'snap' && this.fired.snap) { pxOff = -4; pY = -11 + (now - this.start < 700 ? -3 : 0); }
+      const happy = this.mode === 'pull' && this.happyAt;
+      if (happy && !this.reduced) { const h = (now - this.happyAt) % 900; pY -= h < 260 ? Math.round(Math.sin((h / 260) * Math.PI) * 3) : 0; }
       const blink = Math.floor(now / 140) % 26 === 0;
-      drawRows(g, blink ? PURIN_BLINK : PURIN, this.PX + pxOff + (this.dy > 0 ? 3 : 0), sy(pY));
+      let rows = happy ? PURIN_HAPPY : blink ? PURIN_BLINK : PURIN;
+      if (this.purinPoke && now - this.purinPoke < 420 && !this.reduced) { pxOff += Math.round(Math.sin((now - this.purinPoke) / 35) * 2); rows = PURIN_HAPPY; }
+      if (this.purinSpin && now - this.purinSpin < 720 && !this.reduced) { const st = now - this.purinSpin; pY -= Math.round(Math.sin((st / 720) * Math.PI) * 7); if (Math.floor(st / 90) % 2) rows = rows.map((r) => r.split('').reverse().join('')); }
+      drawRows(g, rows, this.PX + pxOff + (this.dy > 0 ? 3 : 0), sy(pY));
 
       if (tug) {
         g.fillStyle = '#4a2e3a';
@@ -855,6 +1092,7 @@
         if (p.kind === 'puff') { g.globalAlpha = Math.max(0, 0.85 - p.life / 80); g.fillStyle = p.c; const sz = p.size + Math.floor(p.life / 25); g.fillRect(x, y, sz, sz); g.globalAlpha = 1; continue; }
         if (p.kind === 'streak') { g.globalAlpha = Math.max(0, 1 - p.life / 30); g.fillStyle = p.c; g.fillRect(x, y, 2, 1); g.globalAlpha = 1; continue; }
         if (p.kind === 'ember') { g.globalAlpha = Math.max(0, 1 - p.life / 36); g.fillStyle = p.c; g.fillRect(x, y, 1, 1); g.globalAlpha = 1; continue; }
+        if (p.kind === 'heart') { g.globalAlpha = Math.max(0, 1 - p.life / 80); g.fillStyle = p.c; g.fillRect(x, y, 2, 1); g.fillRect(x + 3, y, 2, 1); g.fillRect(x, y + 1, 5, 1); g.fillRect(x + 1, y + 2, 3, 1); g.fillRect(x + 2, y + 3, 1, 1); g.globalAlpha = 1; continue; }
         if (p.kind === 'note') { g.globalAlpha = Math.max(0, 1 - p.life / 80); g.fillStyle = p.c; g.fillRect(x, y + 3, 2, 2); g.fillRect(x + 1, y, 1, 3); g.fillRect(x + 2, y, 1, 1); g.globalAlpha = 1; continue; }
         g.globalAlpha = p.landed > 80 ? Math.max(0, 1 - (p.landed - 80) / 40) : 1;
         g.fillStyle = p.c;

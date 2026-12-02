@@ -10,7 +10,7 @@
   };
 
   const dayNo = Math.max(1, KD.dayNumber(new Date()));
-  const QUESTIONS = KD.QUESTIONS[KD.setIndex(dayNo)].map(KD.buildQuestion);
+  const QUESTIONS = KD.QUESTIONS[KD.setIndex(dayNo, KD.QUESTIONS.length)].map(KD.buildQuestion);
   const dayLabel = String(dayNo).padStart(3, '0');
   const saveKey = 'day:' + dayNo;
   const save = store.get(saveKey, null) || { results: Array(KD.PER_DAY).fill(null), started: {}, done: false };
@@ -56,10 +56,54 @@
       else if (ev === 'bad') { this.tone(170, 0.1, { vol: 0.035 }); this.tone(125, 0.14, { at: 0.09, vol: 0.035 }); }
       else if (ev === 'tick') this.tone(900, 0.03, { vol: 0.018 });
       else if (ev === 'move') this.tone(700, 0.025, { vol: 0.015 });
+      else if (ev === 'squeak') this.tone(880, 0.09, { slide: 1.6, vol: 0.03, type: 'triangle' });
+      else if (ev === 'spin') [660, 880, 1100, 1320].forEach((f, i) => this.tone(f, 0.07, { at: i * 0.05, vol: 0.025, type: 'triangle' }));
+      else if (ev === 'tink') this.tone(1568, 0.12, { vol: 0.02, type: 'triangle' });
+      else if (ev === 'meteors') [1568, 1319, 1175, 988, 784].forEach((f, i) => this.tone(f, 0.18, { at: i * 0.09, vol: 0.025, type: 'triangle' }));
+      else if (ev === 'boing') this.tone(220, 0.25, { slide: 2.5, vol: 0.04, type: 'sine' });
+      else if (ev === 'strum') [392, 494, 587, 784].forEach((f, i) => this.tone(f, 0.3, { at: i * 0.03, vol: 0.02, type: 'square' }));
+      else if (ev === 'clang') { this.tone(1320, 0.15, { vol: 0.025, type: 'square' }); this.noise(0.05, 0.03); }
+      else if (ev === 'shutter') { this.noise(0.04, 0.05, 0, 3000); this.noise(0.04, 0.04, 0.07, 3000); }
+      else if (ev === 'chimes') [1760, 2093, 1568].forEach((f, i) => this.tone(f, 0.3, { at: i * 0.12, vol: 0.015, type: 'triangle' }));
+      else if (ev === 'poke') this.tone(523, 0.06, { slide: 1.5, vol: 0.025, type: 'triangle' });
+      else if (ev === 'bloom') [659, 988, 1319].slice(0, 2 + (tier >= 3 ? 1 : 0)).forEach((f, i) => this.tone(f, 0.1, { at: i * 0.06, vol: 0.03, type: 'triangle' }));
+      else if (ev === 'happy') [1047, 1319, 1047].forEach((f, i) => this.tone(f, 0.07, { at: 0.25 + i * 0.09, vol: 0.022, type: 'square' }));
       else if (ev === 'treasure') [1319, 1760].forEach((f, i) => this.tone(f, 0.08, { at: i * 0.05, vol: 0.02, type: 'triangle' }));
       else if (ev === 'unlock') [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.12, { at: i * 0.06, vol: 0.025, type: 'triangle' }));
       else if (ev === 'start') [392, 523, 659].forEach((f, i) => this.tone(f, 0.12, { at: i * 0.08, vol: 0.03, type: 'triangle' }));
     },
+  };
+
+  const Music = {
+    on: store.get('music', true), playing: false, step: 0, next: 0, timer: null, gain: null,
+    lead: [76, 0, 79, 0, 81, 79, 76, 0, 74, 0, 76, 0, 72, 0, 0, 0, 69, 0, 72, 0, 74, 72, 69, 0, 67, 0, 69, 0, 74, 0, 0, 0,
+      79, 0, 76, 0, 74, 76, 79, 0, 81, 0, 79, 0, 76, 0, 74, 0, 72, 0, 74, 0, 76, 0, 79, 0, 76, 0, 74, 0, 72, 0, 0, 0],
+    bass: [48, 55, 48, 55, 45, 52, 45, 52, 41, 48, 41, 48, 43, 50, 43, 50],
+    hz: (m) => 440 * Math.pow(2, (m - 69) / 12),
+    note(c, m, t, d, type, vol) {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(this.hz(m), t);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(this.gain); o.start(t); o.stop(t + d + 0.05);
+    },
+    start() {
+      if (!this.on || this.playing) return;
+      const c = Snd.ac(); if (!c) return;
+      if (!this.gain) { this.gain = c.createGain(); this.gain.gain.value = 0.55; this.gain.connect(c.destination); }
+      this.playing = true; this.next = c.currentTime + 0.1;
+      const eighth = 60 / 88 / 2;
+      this.timer = setInterval(() => {
+        while (this.next < c.currentTime + 0.25) {
+          const i = this.step % this.lead.length;
+          if (this.lead[i]) this.note(c, this.lead[i], this.next, eighth * 1.6, 'triangle', 0.05);
+          if (i % 2 === 0) this.note(c, this.bass[Math.floor(i / 2) % this.bass.length], this.next, eighth * 1.7, 'square', 0.012);
+          if (i % 8 === 4) this.note(c, 96, this.next, 0.04, 'triangle', 0.008);
+          this.next += eighth; this.step++;
+        }
+      }, 30);
+    },
+    stop() { clearInterval(this.timer); this.timer = null; this.playing = false; },
+    duck(v) { if (this.gain && Snd.ctx) this.gain.gain.setTargetAtTime(v, Snd.ctx.currentTime, 0.2); },
   };
 
   $('clouds').innerHTML = SPR.clouds();
@@ -74,6 +118,11 @@
   const setSnd = (on) => { Snd.on = on; sndBtn.setAttribute('aria-pressed', on); sndBtn.firstChild.textContent = on ? 'SOUND ' : 'MUTED '; store.set('sound', on); };
   setCrt(store.get('crt', true));
   setSnd(Snd.on);
+  const musicBtn = $('musicBtn');
+  const setMusic = (on) => { Music.on = on; musicBtn.setAttribute('aria-pressed', on); musicBtn.firstChild.textContent = on ? 'MUSIC ' : 'NO MUSIC '; store.set('music', on); if (on) Music.start(); else Music.stop(); };
+  musicBtn.onclick = () => setMusic(!Music.on);
+  musicBtn.firstChild.textContent = Music.on ? 'MUSIC ' : 'NO MUSIC ';
+  musicBtn.setAttribute('aria-pressed', Music.on);
   crtBtn.onclick = () => setCrt(!crt.classList.contains('on'));
   sndBtn.onclick = () => setSnd(!Snd.on);
 
@@ -116,6 +165,8 @@
   });
   scene.reduced = reduced;
   scene.setDay(new Date().getDay());
+  scene.setScene(KD.dailyScene(dayNo));
+  KD.scene = scene;
   scene.setScore(KD.score(save.results), false);
 
   $('dayNo').textContent = `DAILY · No. ${dayLabel}`;
@@ -126,6 +177,7 @@
   refreshTitle();
   function start() {
     Snd.play('start');
+    Music.start();
     if (save.done) return showEnd();
     show('play');
     nextQuestion();
@@ -216,6 +268,7 @@
     }
     stopTimer();
     busy = true;
+    Music.duck(0.25);
     const rootData = KD.generateRoot(`${dayNo}-${qi}-${m.answer.display}`, m.answer.tier);
     const res = { input: input.trim(), display: m.answer.display, tier: m.answer.tier, cm: rootData.depth };
     save.results[qi] = res;
@@ -241,6 +294,7 @@
   }
 
   function reveal(res) {
+    Music.duck(0.55);
     $('skipHint').hidden = true;
     const last = save.results.every((r) => r !== null);
     let body;
@@ -345,7 +399,11 @@
     }).join('');
     el.innerHTML = `<div class="qpage"><div class="label">QUESTION ${i + 1} OF 7 · EVERY ROOT, RANKED</div><h2 class="q">${esc(q.q)}</h2>
       <div class="mine-row">${yours}</div><ul class="ranks">${rows}</ul></div>`;
+    const list = el.querySelector('.ranks');
+    let fs = parseFloat(getComputedStyle(list.querySelector('li')).fontSize);
+    while (el.scrollHeight > el.clientHeight + 1 && fs > 11) { fs -= 1; list.style.setProperty('--rank-fs', fs + 'px'); }
   }
+  addEventListener('resize', () => { if (!$('end').hidden && page > 0) renderPage(); });
   const flip = (d) => { page = (page + d + 8) % 8; renderPage(); Snd.play('move'); };
   $('prevBtn').onclick = () => flip(-1);
   $('nextPageBtn').onclick = () => flip(1);
@@ -371,6 +429,7 @@
       if (k === 'h' || k === '?') { e.preventDefault(); return help.showModal(); }
       if (k === 'm') return setSnd(!Snd.on);
       if (k === 'c') return setCrt(!crt.classList.contains('on'));
+      if (k === 'n') return setMusic(!Music.on);
     }
     if (view === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return start(); }
     if (view === 'play') {
@@ -386,5 +445,25 @@
   });
   addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
   addEventListener('touchmove', (e) => { if (!e.target.closest('dialog')) e.preventDefault(); }, { passive: false });
-  $('scene').addEventListener('click', () => scene.skip());
+  document.addEventListener('mousedown', (e) => {
+    if (view === 'play' && !busy && banner.hidden && !e.target.closest('button, input, a, dialog, summary')) e.preventDefault();
+  });
+  const sceneEl = $('scene');
+  sceneEl.addEventListener('mousedown', (e) => e.preventDefault());
+  sceneEl.addEventListener('pointerdown', (e) => {
+    if (scene.mode === 'pull' && busy) return scene.skip();
+    const hit = scene.click(e.clientX, e.clientY, performance.now());
+    if (view === 'play' && !busy && banner.hidden) setTimeout(() => field.focus({ preventScroll: true }), 0);
+    if (!hit) return;
+    if (hit === 'purin') Snd.play('squeak');
+    else if (hit === 'spin') Snd.play('spin');
+    else if (hit === 'moon') Snd.play('tink');
+    else if (hit === 'meteors') Snd.play('meteors');
+    else if (hit === 'pudding') Snd.play('boing');
+    else if (hit === 'item:guitar') Snd.play('strum');
+    else if (hit === 'item:sword' || hit === 'item:sickle') Snd.play('clang');
+    else if (hit === 'item:camera') Snd.play('shutter');
+    else if (hit === 'prop:chimes') Snd.play('chimes');
+    else Snd.play('poke');
+  });
 })();

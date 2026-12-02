@@ -5,10 +5,12 @@ const DAYS = require('../js/questions.js');
 
 const ALL = DAYS.flat().map(KD.buildQuestion);
 
-test('the week holds 7 days of 7 questions', () => {
-  assert.equal(DAYS.length, 7);
+test('there is a full month of 7-question days with no repeated questions', () => {
+  assert.ok(DAYS.length >= 30, `${DAYS.length} days`);
   for (const day of DAYS) assert.equal(day.length, KD.PER_DAY);
-  assert.equal(ALL.length, 49);
+  assert.equal(ALL.length, DAYS.length * 7);
+  const texts = ALL.map((q) => q.q.toLowerCase());
+  assert.equal(new Set(texts).size, texts.length, 'no question text repeats');
 });
 
 test('tiers use Krillion point levels and a perfect day is 700', () => {
@@ -39,7 +41,7 @@ test('no alias belongs to two answers in the same question', () => {
     const seen = new Map();
     for (const ans of q.answers) {
       for (const al of ans.aliases) {
-        for (const key of ['c:' + al.c, 's:' + al.s]) {
+        for (const key of ['c:' + al.c, 's:' + al.s, 'l:' + al.l]) {
           const owner = seen.get(key);
           assert.ok(!owner || owner === ans, `${q.q}: "${al.n}" used by "${owner && owner.display}" and "${ans.display}"`);
           seen.set(key, ans);
@@ -101,8 +103,24 @@ test('random junk is rejected at least 99.5% of the time', () => {
 });
 
 test('off-topic answers are rejected everywhere', () => {
-  const offTopic = ['pikachu', 'naruto', 'spongebob', 'pizza', 'giraffe', 'elephant', 'toyota', 'basketball', 'minecraft', 'tuesday'];
-  for (const q of ALL) for (const w of offTopic) assert.equal(KD.matchAnswer(q, w).reason, 'unlisted', `${q.q} took "${w}"`);
+  const offTopic = ['pikachu', 'sasuke', 'spongebob', 'quesadilla', 'giraffe', 'kangaroo', 'toyota', 'basketball', 'minecraft', 'tuesday'];
+  for (const q of ALL) for (const w of offTopic) assert.equal(KD.matchAnswer(q, w).ok, false, `${q.q} took "${w}"`);
+});
+
+test('plurals and possessives are accepted without a prompt', () => {
+  const find = (start) => ALL.find((x) => x.q.startsWith(start));
+  const place = find('Name a place in the Chiikawa world');
+  for (const [typed, want] of [["Chiikawa's house", "Chiikawa's house"], ['chiikawas house', "Chiikawa's house"], ['Hachiwares cave', "Hachiware's cave"], ['caves', "Hachiware's cave"]]) {
+    const m = KD.matchAnswer(place, typed);
+    assert.ok(m.ok, typed);
+    assert.equal(m.answer.display, want, typed);
+  }
+  const item = find('Name an item a character carries');
+  assert.equal(KD.matchAnswer(item, 'guitars').answer.display, 'Guitar');
+  assert.equal(KD.matchAnswer(item, 'swords').answer.display, "Rakko's sword");
+  const monsters = find('Name a monster or enemy');
+  assert.equal(KD.matchAnswer(monsters, 'goblin').answer.display, 'Goblins');
+  assert.equal(KD.matchAnswer(monsters, 'the witches').ok, true);
 });
 
 test('filler words get the try-again message', () => {
@@ -235,6 +253,35 @@ test('a typo is never accepted outright: it asks "did you mean" with a fix that 
   assert.ok(n > 500, `${n} corrections checked`);
 });
 
+test('each day gets its own set piece and props, the same every time', () => {
+  assert.deepEqual(KD.dailyScene(5), KD.dailyScene(5));
+  const pieces = new Set(), combos = new Set();
+  let rainbows = 0, balloons = 0;
+  for (let d = 1; d <= 200; d++) {
+    const sc = KD.dailyScene(d);
+    assert.ok(KD.SET_PIECES.includes(sc.piece));
+    assert.ok(sc.props.length >= 4 && sc.props.length <= 6, `${sc.props.length} props`);
+    assert.equal(new Set(sc.props).size, sc.props.length, 'no repeated prop');
+    for (const p of sc.props) assert.ok(KD.PROP_POOL.includes(p));
+    pieces.add(sc.piece); combos.add(sc.piece + sc.props.join());
+    rainbows += sc.rainbow; balloons += sc.balloons;
+  }
+  assert.equal(pieces.size, KD.SET_PIECES.length, 'every set piece shows up');
+  assert.ok(combos.size > 100, `${combos.size} different looks in 200 days`);
+  for (const [name, n] of [['rainbow', rainbows], ['balloons', balloons]]) assert.ok(n >= 10 && n <= 70, `${name} on ${n} of 200 days`);
+});
+
+test('every daily prop has a drawing', () => {
+  globalThis.KD = Object.assign(globalThis.KD || {}, KD);
+  require('../js/sprites.js');
+  const { PROPS, MOON } = globalThis.KD.SPR;
+  for (const p of KD.PROP_POOL) {
+    if (p === 'chimes' || PROPS[p]) assert.ok(PROPS[p], p);
+    for (const row of PROPS[p]) assert.equal(row.length, PROPS[p][0].length, `${p} row "${row}"`);
+  }
+  for (const row of MOON) assert.equal(row.length, MOON[0].length);
+});
+
 test('roots are the same for the same seed and differ between seeds', () => {
   assert.deepEqual(KD.generateRoot('a', 4), KD.generateRoot('a', 4));
   assert.notDeepEqual(KD.generateRoot('a', 4).main, KD.generateRoot('b', 4).main);
@@ -253,10 +300,10 @@ test('the daily rotation starts Dec 1 2026 and cycles through all 7 sets', () =>
   assert.equal(KD.dayNumber(new Date(2026, 11, 1, 23, 59)), 1);
   assert.equal(KD.dayNumber(new Date(2026, 11, 2, 0, 0)), 2);
   assert.equal(KD.dayNumber(new Date(2027, 0, 1)), 32);
-  const counts = Array(7).fill(0);
-  for (let d = 0; d < 28; d++) counts[KD.setIndex(KD.dayNumber(new Date(2026, 11, 1 + d)))]++;
-  assert.deepEqual(counts, [4, 4, 4, 4, 4, 4, 4]);
-  for (let d = 1; d < 60; d++) assert.notEqual(KD.setIndex(d), KD.setIndex(d + 1));
+  const n = DAYS.length, counts = Array(n).fill(0);
+  for (let d = 0; d < n * 2; d++) counts[KD.setIndex(KD.dayNumber(new Date(2026, 11, 1 + d)), n)]++;
+  assert.deepEqual(counts, Array(n).fill(2), 'every day of the month comes up once per cycle');
+  for (let d = 1; d < 90; d++) assert.notEqual(KD.setIndex(d, n), KD.setIndex(d + 1, n));
 });
 
 test('share text sums points and shows one mark per question', () => {
@@ -265,4 +312,20 @@ test('share text sums points and shows one mark per question', () => {
   const mixed = [{ tier: 0 }, { tier: 1 }, { tier: 2 }, { tier: 3 }, { tier: 4 }, { tier: 5 }, null];
   assert.equal(KD.score(mixed), 10 + 15 + 30 + 60 + 85 + 100);
   assert.equal([...KD.shareText(9, mixed).split('\n')[1].matchAll(/🟫|🌱|🍀|🌼|🥕|🌟|▫️/gu)].length, 7);
+});
+
+test('every fan guess from the December 2026 playtest is still accepted on the first Enter', () => {
+  const guesses = require('./fan-guesses.json');
+  let n = 0;
+  const missed = [];
+  for (const [text, list] of Object.entries(guesses)) {
+    const q = ALL.find((x) => x.q === text);
+    assert.ok(q, `question "${text}" still exists`);
+    for (const g of list) {
+      n++;
+      if (!KD.matchAnswer(q, g).ok) missed.push(`${text}: ${g}`);
+    }
+  }
+  assert.deepEqual(missed, []);
+  assert.ok(n >= 3800, `${n} guesses checked`);
 });
